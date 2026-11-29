@@ -68,7 +68,13 @@ Do **not** create anything beyond section 1. In particular, no:
     └── cart.spec.ts          # add-to-cart test (saved session)
 ```
 
-These map to the ISTQB gTAA layers: test data (`test-data/`), test definition (`tests/`), test execution (`playwright.config.ts` and `src/fixtures.ts`) and test adaptation (`src/pages/`).
+These map to the ISTQB generic Test Automation Architecture (gTAA) layers:
+- **test generation:** not a code layer here. Scenarios are designed by people in plain English (or with `/add-test`) and turned into specs.
+- **test definition:** `tests/*.spec.ts`, `tests/auth.setup.ts` and `test-data/*.json` (what is tested, and with which data)
+- **test execution:** `playwright.config.ts`, `src/fixtures.ts`, the npm scripts and `.github/workflows/playwright.yml` (how and where tests run, with setup, reporting and logging)
+- **test adaptation:** `src/pages/*.page.ts` on top of Playwright and Chromium (how the tests reach the SUT)
+
+The README explains this architecture (section 10, item 6).
 
 ## 2. Page objects
 
@@ -207,10 +213,17 @@ Write `README.md` for developers and testers who open the repository on GitHub, 
 3. **Using the prompt for your own project:** copy the prompt into an empty folder, fill in the `<<...>>` placeholders, adjust app-specific details (page title, test-id attribute), run it in Claude Code, provide the password in `.env`, and review the result before pushing.
 4. **Quick start:** Node version, `npm ci`, browser install, `cp .env.example .env`, `npm test`, `npm run report`.
 5. **Project structure:** the file tree from section 1, with one-line comments.
-6. **How it works:** the session-reuse flow (setup → saved session → direct page access → the login test opts out) and the code rules (POM, built-in locators, JSON test data, Arrange–Act–Assert steps).
-7. **Running tests:** a table of every npm script from section 7, and the override precedence with an example of each level.
-8. **CI pipeline:** when it runs, what it does, its artifacts, and the one-time `SAUCE_PASSWORD` secret setup in GitHub.
-9. **Adding a test:** page object + fixture, test data, tagged spec + `test:<suite>` script, and updating `FRAMEWORK_PROMPT.md` too.
+6. **Architecture (ISTQB gTAA):** explain how the framework follows the ISTQB generic Test Automation Architecture, using only the files that exist:
+   - one sentence on what gTAA is: a reference model that separates *what* is tested from *how* it runs and *how* the SUT is reached, so each concern can change on its own
+   - a Mermaid `flowchart TB` diagram of the layers, top to bottom: test generation (people and `/add-test`) → test definition (`tests/`, `test-data/`) → test execution (`playwright.config.ts`, `src/fixtures.ts`, npm scripts, CI) → test adaptation (`src/pages/`) → Playwright + Chromium → SUT (SauceDemo). Show the gTAA interfaces at the side: configuration management (Git, `.env`, `BASE_URL`), test management (tags, npm scripts, HTML report, CI artifacts) and the SUT
+   - a table with one row per layer and the columns *Layer*, *Files in this repo*, *Responsibility* and *Rule that keeps it clean*, for example: definition has no locators and no hard-coded data; execution holds every global setting, and the setup project creates the logged-in precondition once; adaptation has no assertions and no test data and uses only built-in locators
+   - the dependency direction: each layer uses only the layer below it. Specs talk to page objects through fixtures, never to raw locators. Page objects never import specs or test data. Enforcement: the ESLint locator rules, TypeScript-checked JSON imports and fixture injection (specs never call `new …Page(page)`).
+   - a walkthrough of one test (`cart.spec.ts`) through the layers: JSON data → spec steps → fixture injects `inventoryPage` with the saved session → `addToCart()` locates the card → Chromium clicks on SauceDemo → web-first assertion on `cartBadge`
+   - what changes where: a UI change touches only `src/pages/`; new data touches only `test-data/`; a new environment touches only `BASE_URL` (execution); a new scenario adds a spec and, if needed, a page object
+7. **How it works:** the session-reuse flow (setup → saved session → direct page access → the login test opts out) and the code rules (POM, built-in locators, JSON test data, Arrange–Act–Assert steps).
+8. **Running tests:** a table of every npm script from section 7, and the override precedence with an example of each level.
+9. **CI pipeline:** when it runs, what it does, its artifacts, and the one-time `SAUCE_PASSWORD` secret setup in GitHub.
+10. **Adding a test:** page object + fixture, test data, tagged spec + `test:<suite>` script, the gTAA layer each file belongs to, and updating `FRAMEWORK_PROMPT.md` too.
 
 Never put the real password in the README. Mention only that the demo password is public and still kept in `.env`. Keep commands copy-pasteable, and make sure every script and file the README names exists.
 
